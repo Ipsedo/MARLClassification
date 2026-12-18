@@ -1,106 +1,180 @@
+<div align="center">
+
 # MARLClassification
 
-PyTorch implementation of [Multi-Agent Image Classification via Reinforcement Learning](https://arxiv.org/abs/1905.04835) paper.
+[![CI](https://github.com/Ipsedo/MARLClassification/actions/workflows/python-ci.yaml/badge.svg)](https://github.com/Ipsedo/MARLClassification/actions/workflows/python-ci.yaml)
+[![Release](https://img.shields.io/github/v/tag/Ipsedo/MARLClassification?label=release)](https://github.com/Ipsedo/MARLClassification/tags)
+![Python](https://img.shields.io/badge/python-3.14-blue)
+![PyTorch](https://img.shields.io/badge/PyTorch-2.x-ee4c2c)
+[![uv](https://img.shields.io/badge/packaging-uv-de5fe9)](https://docs.astral.sh/uv/)
+[![MLflow](https://img.shields.io/badge/tracking-MLflow-0194e2)](https://mlflow.org/)
 
-## TODO
+</div>
 
-- train on WorldStrat
-- docstring
+PyTorch implementation of **multi-agent image classification by reinforcement learning**
+([Mousavi et al., 2019](https://arxiv.org/abs/1905.04835)): agents that each see only a small
+window of the image move it across the image, exchange messages, and vote on the class.
+`train` / `test` / `infer` command-line interface, MLflow experiment tracking.
+
+<div align="center">
+<img src="https://raw.githubusercontent.com/Ipsedo/MARLClassification/master/resources/trained_models/resisc45/animated_gif.gif" width="480" alt="16 agents exploring a NWPU-RESISC45 image over 16 steps"/>
+</div>
+
+## How it works
+
+$N$ agents are placed at random on an image. At each of $T$ steps, agent $i$ observes the
+$f \times f$ window at its position $p_i(t)$, reads the mean of the messages the other agents sent
+at the previous step, and updates two LSTMs shared by all agents: a belief unit, which emits its
+next message and its class logits $q_i(t)$, and an action unit, which gives a policy over
+displacements and a value. The class is the argmax of the agents' mean logits at the last step:
+
+$$\hat y = \arg\max_k \frac{1}{N} \sum_{i=1}^{N} q_{i,k}(T-1)$$
+
+Each agent is rewarded at every step by how much its prediction beats a uniform guess,
+$r_i(t) = 1 - \mathrm{CE}(q_i(t), y) / \log M$ with $M$ classes. The policy is trained by
+advantage actor-critic on the discounted returns of $r$, the vote by a cross-entropy at every step.
+
+## Features
+
+- Any number of agents, steps, window size and action set (integer displacements), from the
+  command line.
+- Images (2-D) and volumes (3-D); one CNN per dataset, selected by name.
+- Communication by the mean of the other agents' messages, belief and action LSTMs, A2C with a
+  learned value and per-step rewards.
+- Six datasets wired in (MNIST, NWPU-RESISC45, AID, WorldStrat, Knee MRI, skin cancer), with
+  download scripts.
+- Per-epoch held-out precision, recall and confusion matrix, checkpoints, MLflow tracking; GIFs of
+  the agents' trajectories.
+- Typed code base (mypy), pylint, pytest and pre-commit, checked in CI.
 
 ## Installation
 
-You need to have `python` (at least version 3.14) and `uv` executables in your `PATH`.
-
-First you can clone the project :
+Requires Python ≥ 3.14 and [uv](https://docs.astral.sh/uv/).
 
 ```bash
 git clone https://github.com/Ipsedo/MARLClassification.git
+cd MARLClassification
+uv sync
 ```
 
-Then install dependencies :
+## Quick start
+
+### Command line
+
+Download MNIST into `resources/downloaded/` (needs a
+[Kaggle API token](https://github.com/Kaggle/kaggle-api)):
 
 ```bash
-cd /path/to/MARLClassification
-# install dependencies
-uv sync
-# download datasets using sh scripts in resources folder, ex : MNIST
 ./resources/download_mnist.sh
 ```
 
-You may download datasets with bash scripts in `resources` folder.
-
-## Usage
-
-To run training :
+Train 3 agents for 5 steps (global options come before the mode):
 
 ```bash
-cd /path/to/MARLClassification
-# train on MNIST
-python -m marl_classification -a 3 --step 5 --cuda --run-id train_mnist train --action [[1,0],[-1,0],[0,1],[0,-1]] --img-size 28 --nb-class 10 -d 2 --f 6 --ft-extr mnist --nb 64 --na 64 --nm 16 --nmo 24 --nd 8 --nlb 96 --nla 96 --batch-size 32 --lr 1e-3 --nb-epoch 40 -o ./out/mnist_actor_critic
-# train on NWPU-RESISC45
-python -m marl_classification -a 16 --step 16 --cuda --run-id train_resisc45 train --action [[1,0],[-1,0],[0,1],[0,-1]] --ft-extr resisc45 --batch-size 8 --nb-class 45 --img-size 256 -d 2 --nb 256 --na 256 --nd 16 --f 12 --nm 64 --nmo 96 --nlb 384 --nla 384 --nb-epoch 50 --lr 1e-4 -o ./out/resisc45_actor_critic
-# train on AID
-python -m marl_classification -a 16 --step 16 --cuda --run-id train_aid train --action [[3,0],[-3,0],[0,3],[0,-3]] --ft-extr aid --batch-size 8 --nb-class 30 --img-size 600 -d 2 --nb 256 --na 256 --nd 16 --f 24 --nm 64 --nmo 96 --nlb 320 --nla 320 --nb-epoch 50 --lr 1e-4 -o ./out/aid_actor_critic
+uv run python -m marl_classification --run-id mnist_1 -a 3 --step 5 --cuda \
+    train --ft-extr mnist --res-folder ./resources --nb-class 10 \
+    --action "[[1,0],[-1,0],[0,1],[0,-1],[0,0]]" --f 6 --nb 80 --na 80 \
+    --nm 16 --nmo 24 --nd 8 --nlb 112 --nla 112 \
+    --batch-size 32 --lr 1e-3 --nb-epoch 50 -o ./out/mnist_1
 ```
+
+Run the published MNIST model on your own images and draw the agents' windows:
+
+```bash
+uv run python -m marl_classification --run-id mnist_infer -a 3 --step 5 \
+    infer --json-path ./resources/trained_models/mnist/marl.json \
+    --state-dict-path ./resources/trained_models/mnist/nn_models_epoch_49.pt \
+    --class2idx ./resources/trained_models/mnist/class_to_idx.json \
+    --images "./my_digits/*.png" -o ./out/mnist_infer
+```
+
+Full CLI help:
+
+```bash
+uv run python -m marl_classification --help
+uv run python -m marl_classification train --help
+```
+
+### Python
+
+```python
+import torch as th
+
+from marl_classification.config import ModelConfig
+from marl_classification.core import EpisodeSampler
+
+config = ModelConfig.load_marl_config("resources/trained_models/mnist/marl.json")
+networks, agents, env = config.build_marl(nb_agents=3)
+networks.load_state_dict(
+    th.load("resources/trained_models/mnist/nn_models_epoch_49.pt", map_location="cpu")
+)
+networks.eval()
+
+sampler = EpisodeSampler(agents, env, nb_step=5)
+
+x = th.rand(4, 3, 28, 28)  # (batch, channels, height, width)
+with th.no_grad():
+    output = sampler.run_episode(x)
+
+output.step_preds.shape  # (steps, agents, batch, classes) logits
+output.step_pos.shape  # (steps, agents, batch, 2) window positions
+predicted = output.step_preds[-1].mean(dim=0).argmax(dim=-1)  # (batch,)
+```
+
+## Datasets
+
+| `--ft-extr` | dataset | classes | download |
+|---|---|---|---|
+| `mnist` | [MNIST](https://www.kaggle.com/datasets/playlist/mnistzip) | 10 | `resources/download_mnist.sh` |
+| `resisc45` | [NWPU-RESISC45](https://arxiv.org/abs/1703.00121) | 45 | `resources/download_resisc45_helper.sh` |
+| `aid` | [AID](https://www.kaggle.com/datasets/jiayuanchengala/aid-scene-classification-datasets) | 30 | `resources/download_AID.sh` |
+| `worldstrat` | [WorldStrat](https://zenodo.org/record/6810792) | 7 | `resources/download_world_strat.sh` |
+| `kneemri` | [Knee MRI](https://www.kaggle.com/datasets/sohaibanwaar1203/kneemridataset) (3-D) | 3 | `resources/download_knee_mri.sh` |
+| `skin_cancer` | skin lesions ([issue #4](https://github.com/Ipsedo/MARLClassification/issues/4)) | — | — |
+
+Expected layouts: [`docs/USAGE.md`](https://github.com/Ipsedo/MARLClassification/blob/master/docs/USAGE.md#datasets).
 
 ## Results
 
-Training on MNIST (see `resources/trained_models/mnist`) :
+Published models in [`resources/trained_models/`](https://github.com/Ipsedo/MARLClassification/tree/master/resources/trained_models),
+epoch 50 (`nn_models_epoch_49.pt`). Macro precision and recall of the last step's vote: « train »
+over the last 64 training batches, « eval » on the held-out 15 % of the random split of that run.
+↑ better.
 
-```
-Epoch 50
---------
-[Train]
-precision : 81.6%
-recall    : 81.3%
---------
-[Eval]
-precision : 82.4%
-recall    : 81.2%
-```
+| dataset | agents | steps | window | train precision | train recall | eval precision | eval recall |
+|---|---|---|---|---|---|---|---|
+| MNIST | 3 | 5 | 6 × 6 | 81.6 % | 81.3 % | 82.4 % | 81.2 % |
+| NWPU-RESISC45 | 16 | 16 | 12 × 12 | 71.4 % | 71.8 % | 68.7 % | 67.8 % |
+| AID | 16 | 16 | 24 × 24 | 80.9 % | 80.6 % | 73.7 % | 72.5 % |
+| WorldStrat | | | 24 × 24 | 65.8 % | 53.9 % | 55.6 % | 55.8 % |
 
-Training on image dataset NWPU-RESISC45 (see `resources/trained_models/resisc45`) :
+Network sizes of each model: [`docs/neural_architecture.md`](https://github.com/Ipsedo/MARLClassification/blob/master/docs/neural_architecture.md#published-models).
 
-```
-Epoch 50
---------
-[Train]
-precision : 71.4%
-recall    : 71.8%
---------
-[Eval]
-precision : 68.7%
-recall    : 67.8%
-```
+## Documentation
 
-Training on image dataset AID (see `resources/trained_models/aid`) :
+| document | content |
+|---|---|
+| [`docs/USAGE.md`](https://github.com/Ipsedo/MARLClassification/blob/master/docs/USAGE.md) | every mode, option and default, dataset layouts, output files, logged metrics |
+| [`docs/ARCHITECTURE.md`](https://github.com/Ipsedo/MARLClassification/blob/master/docs/ARCHITECTURE.md) | modules, classes, tensor shapes, training and inference flows |
+| [`docs/neural_architecture.md`](https://github.com/Ipsedo/MARLClassification/blob/master/docs/neural_architecture.md) | the agent's networks, CNN per dataset, sizes, initialisation |
+| [`docs/marl_formulation.md`](https://github.com/Ipsedo/MARLClassification/blob/master/docs/marl_formulation.md) | environment, agent step, vote, reward, loss, deviations from the paper |
+| [`docs/decisions.md`](https://github.com/Ipsedo/MARLClassification/blob/master/docs/decisions.md) | register of design decisions |
 
-```
-Epoch 50
---------
-[Train]
-precision : 80.9%
-recall    : 80.6%
---------
-[Eval]
-precision : 73.7%
-recall    : 72.5%
+The notebooks in [`notebooks/`](https://github.com/Ipsedo/MARLClassification/tree/master/notebooks)
+read the WorldStrat, BigEarthNet and Kinetics datasets.
+
+## Development
+
+```bash
+uv sync
+uv run pre-commit install
+uv run pre-commit run --all-files   # black, isort, pycln, mypy, pylint, pytest
 ```
 
-Training on image dataset World Strat (see `resources/trained_models/world_strat`) :
-
-```
-Epoch 50
---------
-[Train]
-precision : 65.8%
-recall    : 53.9%
---------
-[Eval]
-precision : 55.6%
-recall    : 55.8%
-```
+Contributions are welcome — new datasets in particular: one entry in `DATASET_REGISTRY`
+(`src/marl_classification/registry.py`), a dataset class and its CNN.
 
 ## Reference
 
-[1]: https://arxiv.org/abs/1905.04835, _Hossein K. Mousavi, Mohammadreza Nazari, Martin Takáč, Nader Motee_ - 2019
+[1] [Multi-Agent Image Classification via Reinforcement Learning](https://arxiv.org/abs/1905.04835),
+Hossein K. Mousavi, Mohammadreza Nazari, Martin Takáč, Nader Motee — 2019
