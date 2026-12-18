@@ -86,7 +86,8 @@ Download MNIST into `resources/downloaded/` (needs a
 ./resources/download_mnist.sh
 ```
 
-Train 3 agents for 5 steps (global options come before the mode):
+Train 3 agents for 5 steps (global options come before the mode; datasets are read from
+`./resources/downloaded/`, `--res-folder` to change it):
 
 ```bash
 uv run python -m marl_classification --run-id mnist_1 -a 3 --step 5 --cuda \

@@ -1,7 +1,7 @@
 import argparse
 import re
 from os import makedirs
-from os.path import abspath, dirname, exists, isdir, join
+from os.path import exists, isdir
 
 from .config import (
     EvalConfig,
@@ -168,9 +168,7 @@ def main() -> None:
         "--res-folder",
         type=str,
         required=False,
-        default=abspath(
-            join(dirname(abspath(__file__)), "..", "..", "resources")
-        ),
+        default="./resources",
         help="The resources path containing the download folder with datasets",
     )
     train_parser.add_argument(

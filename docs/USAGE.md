@@ -40,7 +40,7 @@ uv run python -m marl_classification --run-id mnist_1 -a 3 --step 5 --cuda \
 | option | default | description |
 |---|---|---|
 | `--ft-extr` | `mnist` | dataset and its CNN: `aid`, `kneemri`, `mnist`, `resisc45`, `skin_cancer`, `worldstrat` |
-| `--res-folder` | `resources/` of the source checkout | folder holding `downloaded/` (layouts below) |
+| `--res-folder` | `./resources` (current directory) | folder holding `downloaded/` (layouts below) |
 | `--nb-class` | `10` | number of classes $M$; must match the dataset |
 | `--img-size` | `28` | logged only; the image size is read from the tensors |
 | `-d`, `--dim` | `2` | position dimension $d$: 2 for images, 3 for volumes (`kneemri`) |
