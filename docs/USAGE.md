@@ -33,18 +33,18 @@ training run: `marl.json` does not record them.
 
 ```bash
 uv run python -m marl_classification --run-id mnist_1 -a 3 --step 5 --cuda \
-    train --ft-extr mnist --res-folder ./resources --nb-class 10 \
+    train --ft-extr mnist --nb-class 10 \
     --action "[[1,0],[-1,0],[0,1],[0,-1]]" --f 6 -o ./out/mnist_1
 ```
 
 | option | default | description |
 |---|---|---|
 | `--ft-extr` | `mnist` | dataset and its CNN: `aid`, `kneemri`, `mnist`, `resisc45`, `skin_cancer`, `worldstrat` |
-| `--res-folder` | `src/resources` | folder holding `downloaded/` (layouts below); pass `./resources` from a source checkout |
+| `--res-folder` | `resources/` of the source checkout | folder holding `downloaded/` (layouts below) |
 | `--nb-class` | `10` | number of classes $M$; must match the dataset |
 | `--img-size` | `28` | logged only; the image size is read from the tensors |
 | `-d`, `--dim` | `2` | position dimension $d$: 2 for images, 3 for volumes (`kneemri`) |
-| `--action` | `[[1, 0], [-1, 0], [0, 1], [0, -1]]` | action set: list of integer displacements of length $d$, written without spaces; the default, with spaces, is rejected by the parser, so pass it explicitly |
+| `--action` | `[[1,0],[-1,0],[0,1],[0,-1]]` | action set: list of integer displacements of length $d$, written without spaces |
 | `--f` | `7` | window side $f$, in pixels |
 | `--nb` | `64` | belief LSTM size $n_b$ |
 | `--na` | `16` | action LSTM size $n_a$ |

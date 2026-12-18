@@ -73,7 +73,7 @@ def main() -> None:
     train_parser.add_argument(
         "--action",
         type=str,
-        default="[[1, 0], [-1, 0], [0, 1], [0, -1]]",
+        default="[[1,0],[-1,0],[0,1],[0,-1]]",
         dest="action",
         help="Discrete actions",
     )
@@ -168,7 +168,9 @@ def main() -> None:
         "--res-folder",
         type=str,
         required=False,
-        default=abspath(join(dirname(abspath(__file__)), "..", "resources")),
+        default=abspath(
+            join(dirname(abspath(__file__)), "..", "..", "resources")
+        ),
         help="The resources path containing the download folder with datasets",
     )
     train_parser.add_argument(

@@ -72,7 +72,7 @@ Train 3 agents for 5 steps (global options come before the mode):
 
 ```bash
 uv run python -m marl_classification --run-id mnist_1 -a 3 --step 5 --cuda \
-    train --ft-extr mnist --res-folder ./resources --nb-class 10 \
+    train --ft-extr mnist --nb-class 10 \
     --action "[[1,0],[-1,0],[0,1],[0,-1],[0,0]]" --f 6 --nb 80 --na 80 \
     --nm 16 --nmo 24 --nd 8 --nlb 112 --nla 112 \
     --batch-size 32 --lr 1e-3 --nb-epoch 50 -o ./out/mnist_1
