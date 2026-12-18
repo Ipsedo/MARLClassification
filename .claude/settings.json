@@ -1,0 +1,37 @@
+{
+  "model": "opus",
+  "permissions": {
+    "allow": [
+      "Read(./*)",
+      "Read(./**)",
+      "Grep",
+      "Glob",
+      "Bash(grep:*)",
+      "Bash(rg:*)",
+      "Bash(ls:*)",
+      "Bash(find:*)",
+      "Bash(wc:*)",
+      "Bash(head:*)",
+      "Bash(tail:*)",
+      "Bash(.venv/bin/python -m pytest:*)",
+      "Bash(.venv/bin/pre-commit run:*)",
+      "Bash(PATH=\"$PWD/.venv/bin:$PATH\" .venv/bin/pre-commit run:*)",
+      "Bash(.venv/bin/python .claude/skills/:*)"
+    ]
+  },
+  "hooks": {
+    "PostToolUse": [
+      {
+        "matcher": "Edit|Write|MultiEdit",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "sh .claude/scripts/run_format.sh",
+            "statusMessage": "Formatting (black, isort)...",
+            "timeout": 120
+          }
+        ]
+      }
+    ]
+  }
+}
