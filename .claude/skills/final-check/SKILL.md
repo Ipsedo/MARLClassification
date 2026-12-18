@@ -7,7 +7,7 @@ description: Final verification of code modifications — pre-commit on every fi
 
 `.pre-commit-config.yaml`, in order, `fail_fast`: whitespace and end-of-file fixers, toml / yaml
 checks, black, pycln, isort, then mypy and pylint on `src/marl_classification` and `tests`, then
-`pytest tests`. CI (`.github/workflows/python-ci.yaml`) runs mypy, pylint and pytest.
+`pytest tests`. CI (`.github/workflows/ci.yml`) runs pre-commit: formatting, mypy, pylint and pytest.
 
 ## 0. Self-review first
 

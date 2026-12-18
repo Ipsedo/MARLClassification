@@ -2,8 +2,8 @@
 
 # MARLClassification
 
-[![CI](https://github.com/Ipsedo/MARLClassification/actions/workflows/python-ci.yaml/badge.svg)](https://github.com/Ipsedo/MARLClassification/actions/workflows/python-ci.yaml)
-[![Release](https://img.shields.io/github/v/tag/Ipsedo/MARLClassification?label=release)](https://github.com/Ipsedo/MARLClassification/tags)
+[![CI](https://github.com/Ipsedo/MARLClassification/actions/workflows/ci.yml/badge.svg)](https://github.com/Ipsedo/MARLClassification/actions/workflows/ci.yml)
+[![Release](https://img.shields.io/github/v/release/Ipsedo/MARLClassification?label=release)](https://github.com/Ipsedo/MARLClassification/releases)
 ![Python](https://img.shields.io/badge/python-3.14-blue)
 ![PyTorch](https://img.shields.io/badge/PyTorch-2.x-ee4c2c)
 [![uv](https://img.shields.io/badge/packaging-uv-de5fe9)](https://docs.astral.sh/uv/)
@@ -49,13 +49,31 @@ advantage actor-critic on the discounted returns of $r$, the vote by a cross-ent
 
 ## Installation
 
-Requires Python ≥ 3.14 and [uv](https://docs.astral.sh/uv/).
+Requires Python ≥ 3.14.
+
+From [PyPI](https://pypi.org/project/marl-classification/), with pip:
+
+```bash
+pip install marl-classification
+```
+
+or with [uv](https://docs.astral.sh/uv/), as a project dependency or as a standalone CLI:
+
+```bash
+uv add marl-classification
+uv tool install marl-classification
+```
+
+From source, with [uv](https://docs.astral.sh/uv/):
 
 ```bash
 git clone https://github.com/Ipsedo/MARLClassification.git
 cd MARLClassification
 uv sync
 ```
+
+The commands below run from a source checkout (`uv run python -m marl_classification …`); once
+installed from PyPI, call `marl_classification …` directly.
 
 ## Quick start
 
@@ -178,3 +196,7 @@ Contributions are welcome — new datasets in particular: one entry in `DATASET_
 
 [1] [Multi-Agent Image Classification via Reinforcement Learning](https://arxiv.org/abs/1905.04835),
 Hossein K. Mousavi, Mohammadreza Nazari, Martin Takáč, Nader Motee — 2019
+
+## License
+
+[MIT](https://github.com/Ipsedo/MARLClassification/blob/master/LICENSE)

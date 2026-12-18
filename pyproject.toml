@@ -5,8 +5,10 @@ build-backend = "uv_build"
 [project]
 name = "marl-classification"
 version = "1.2.0"
-description = "Add your description here"
+description = "Multi-agent reinforcement learning for image classification"
 readme = "README.md"
+license = "MIT"
+license-files = ["LICENSE"]
 authors = [
   {name = "Samuel Berrien"},
 ]
@@ -21,6 +23,9 @@ dependencies = [
     "torchvision>=0.29.1",
     "tqdm>=4.70.1",
 ]
+
+[project.scripts]
+marl_classification = "marl_classification.__main__:main"
 
 [dependency-groups]
 dev = [

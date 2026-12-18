@@ -1,0 +1,44 @@
+name: CI
+
+on:
+  push:
+    branches: ["**"]
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  checks:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: astral-sh/setup-uv@v6
+        with:
+          enable-cache: true
+
+      - name: Install dependencies
+        run: uv sync --locked
+
+      - uses: actions/cache@v4
+        with:
+          path: ~/.cache/pre-commit
+          key: pre-commit-${{ runner.os }}-${{ hashFiles('.pre-commit-config.yaml') }}
+
+      - name: Formatting
+        run: uv run pre-commit run --all-files --show-diff-on-failure
+        env:
+          SKIP: mypy,pylint,pytest
+
+      - name: mypy
+        if: ${{ !cancelled() }}
+        run: uv run pre-commit run mypy --all-files
+
+      - name: pylint
+        if: ${{ !cancelled() }}
+        run: uv run pre-commit run pylint --all-files
+
+      - name: pytest
+        if: ${{ !cancelled() }}
+        run: uv run pre-commit run pytest --all-files
