@@ -15,7 +15,7 @@ authors = [
 requires-python = ">=3.14"
 dependencies = [
     "matplotlib>=3.11.2",
-    "mlflow>=3.16.1",
+    "mlflow>=3.18.0",
     "numpy>=2.5.3",
     "pandas>=3.0.6",
     "pillow>=12.3.0",
