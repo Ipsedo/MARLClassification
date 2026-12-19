@@ -25,6 +25,7 @@ dependencies = [
 ]
 
 [project.scripts]
+marl-classification = "marl_classification.__main__:main"
 marl_classification = "marl_classification.__main__:main"
 
 [dependency-groups]

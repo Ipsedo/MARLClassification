@@ -73,7 +73,7 @@ uv sync
 ```
 
 The commands below run from a source checkout (`uv run python -m marl_classification …`); once
-installed from PyPI, call `marl_classification …` directly.
+installed from PyPI, call `marl-classification …` directly.
 
 ## Quick start
 
