@@ -47,7 +47,11 @@ def eval_main(main_config: MainConfig, eval_config: EvalConfig) -> None:
 
     nn_models, marl_m, env = marl_config.build_marl(main_config.nb_agent)
 
-    nn_models.load_state_dict(th.load(eval_config.state_dict_path))
+    device = th.device("cuda" if main_config.cuda else "cpu")
+
+    nn_models.load_state_dict(
+        th.load(eval_config.state_dict_path, map_location=device)
+    )
     nn_models.eval()
 
     data_loader = DataLoader(
@@ -58,7 +62,6 @@ def eval_main(main_config: MainConfig, eval_config: EvalConfig) -> None:
         drop_last=False,
     )
 
-    device = th.device("cuda" if main_config.cuda else "cpu")
     nn_models.to(device)
 
     episode_sampler = EpisodeSampler(marl_m, env, main_config.step)

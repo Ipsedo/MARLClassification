@@ -46,14 +46,17 @@ def infer_main(main_config: MainConfig, infer_config: InferConfig) -> None:
 
     nn_models, marl_m, env = marl_config.build_marl(main_config.nb_agent)
 
-    nn_models.load_state_dict(th.load(infer_config.state_dict_path))
+    device = th.device("cuda" if main_config.cuda else "cpu")
+
+    nn_models.load_state_dict(
+        th.load(infer_config.state_dict_path, map_location=device)
+    )
     nn_models.eval()
 
     episode_sampler = EpisodeSampler(marl_m, env, main_config.step)
 
     img_pipeline = default_image_pipeline()
 
-    device = th.device("cuda" if main_config.cuda else "cpu")
     nn_models.to(device)
 
     images = tqdm(
