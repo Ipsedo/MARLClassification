@@ -22,17 +22,19 @@ window of the image move it across the image, exchange messages, and vote on the
 
 ## How it works
 
-$N$ agents are placed at random on an image. At each of $T$ steps, agent $i$ observes the
-$f \times f$ window at its position $p_i(t)$, reads the mean of the messages the other agents sent
+$N$ agents are placed at random on an image. At each step $t = 0, \dots, T$, agent $i$ observes
+the $f \times f$ window at its position $p_i(t)$, reads the mean of the messages the other agents sent
 at the previous step, and updates two LSTMs shared by all agents: a belief unit, which emits its
 next message and its class logits $q_i(t)$, and an action unit, which gives a policy over
-displacements and a value. The class is the argmax of the agents' mean logits at the last step:
+displacements and a value; the $T$ moves happen between the $T+1$ observations. The class is the
+argmax of the agents' mean logits at the last step:
 
-$$\hat y = \arg\max_k \frac{1}{N} \sum_{i=1}^{N} q_{i,k}(T-1)$$
+$$\hat y = \arg\max_k \frac{1}{N} \sum_{i=1}^{N} q_{i,k}(T)$$
 
 Each agent is rewarded at every step by how much its prediction beats a uniform guess,
 $r_i(t) = 1 - \mathrm{CE}(q_i(t), y) / \log M$ with $M$ classes. The policy is trained by
-advantage actor-critic on the discounted returns of $r$, the vote by a cross-entropy at every step.
+advantage actor-critic, each move credited with the discounted rewards of the predictions made
+after it; the vote is trained by a cross-entropy at every step.
 
 ## Features
 
@@ -135,8 +137,8 @@ x = th.rand(4, 3, 28, 28)  # (batch, channels, height, width)
 with th.no_grad():
     output = sampler.run_episode(x)
 
-output.step_preds.shape  # (steps, agents, batch, classes) logits
-output.step_pos.shape  # (steps, agents, batch, 2) window positions
+output.step_preds.shape  # (steps + 1, agents, batch, classes) logits
+output.step_pos.shape  # (steps + 1, agents, batch, 2) observed positions
 predicted = output.step_preds[-1].mean(dim=0).argmax(dim=-1)  # (batch,)
 ```
 

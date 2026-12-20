@@ -45,7 +45,7 @@ def test_detailed_episode(
     output = episode_sampler.run_episode(x)
 
     assert 4 == len(output.step_preds.size())
-    assert step == output.step_preds.size()[0]
+    assert step + 1 == output.step_preds.size()[0]
     assert nb_agent == output.step_preds.size()[1]
     assert batch_size == output.step_preds.size()[2]
     assert nb_class == output.step_preds.size()[3]
@@ -61,7 +61,7 @@ def test_detailed_episode(
     assert batch_size == output.step_values.size()[2]
 
     assert 4 == len(output.step_pos.size())
-    assert step == output.step_pos.size()[0]
+    assert step + 1 == output.step_pos.size()[0]
     assert nb_agent == output.step_pos.size()[1]
     assert batch_size == output.step_pos.size()[2]
     assert dim == output.step_pos.size()[3]

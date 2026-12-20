@@ -67,27 +67,27 @@ class Trainer:
             x_train = x_train.to(device)
             y_train = y_train.to(device)
 
-            # pred = [Ns, Na, Nb, Nc]
+            # pred = [Ns + 1, Na, Nb, Nc]
             # prob = [Ns, Na, Nb]
             # values = [Ns, Na, Nb]
             output = episode_sampler.run_episode(x_train)
 
             # compute error : per step prediction and mean over agents
             batch_size = y_train.size(0)
-            nb_steps = output.step_preds.size(0)
+            nb_preds = output.step_preds.size(0)
             predictions = output.step_preds.mean(dim=1).flatten(0, 1)
-            targets = y_train.unsqueeze(0).repeat(nb_steps, 1).flatten(0, 1)
+            targets = y_train.unsqueeze(0).repeat(nb_preds, 1).flatten(0, 1)
 
-            # output shape (steps, 1, batch)
-            # 1 => vote over agents
+            # output shape (steps + 1, batch)
             error = th_fun.cross_entropy(
                 predictions,
                 targets,
                 reduction="none",
-            ).unflatten(0, (nb_steps, 1, batch_size))
+            ).unflatten(0, (nb_preds, batch_size))
 
+            # a(t) is credited with the rewards of q(t + 1) .. q(T)
             rewards = classification_rewards(output.step_preds, y_train)
-            returns = discounted_returns(rewards, self.__gamma)
+            returns = discounted_returns(rewards[1:], self.__gamma)
 
             advantages = returns - output.step_values
             normalized_advantages = standardize(advantages)
@@ -97,9 +97,6 @@ class Trainer:
                 -output.step_log_probas * normalized_advantages.detach()
             )
 
-            # add agent's votes -> train classifier
-            actor_loss = path_loss + error
-
             # critic loss
             critic_loss = th_fun.smooth_l1_loss(
                 output.step_values,
@@ -107,8 +104,8 @@ class Trainer:
                 reduction="none",
             )
 
-            # mean over steps, agents and batch
-            loss = th.mean(actor_loss + critic_loss)
+            # each term: mean over its steps, agents and batch
+            loss = path_loss.mean() + error.mean() + critic_loss.mean()
 
             # backward and update weights
             self.__optim.zero_grad()
@@ -118,7 +115,7 @@ class Trainer:
             # Update meters
             path_loss_item = path_loss.mean().item()
             error_item = error.mean().item()
-            actor_loss_item = actor_loss.mean().item()
+            actor_loss_item = path_loss_item + error_item
             critic_loss_item = critic_loss.mean().item()
 
             self.__conf_meter.add(

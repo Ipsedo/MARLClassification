@@ -109,9 +109,9 @@ normalised positions it is given. Tensors are agent-first:
 | observation | `(N_a, N_b, C, f, f)` (`f, f, f` in 3-D) |
 | positions | `(N_a, N_b, d)` long |
 | recurrent states, messages | `(N_a, N_b, size)` |
-| `step_preds` | `(T, N_a, N_b, M)` logits |
-| `step_log_probas`, `step_values` | `(T, N_a, N_b)` |
-| `step_pos` | `(T, N_a, N_b, d)`, positions after each move |
+| `step_preds` | `(T + 1, N_a, N_b, M)` logits, one per observation $o(0) \dots o(T)$ |
+| `step_log_probas`, `step_values` | `(T, N_a, N_b)`, one per action $a(0) \dots a(T-1)$ |
+| `step_pos` | `(T + 1, N_a, N_b, d)`, observed positions $p(0) \dots p(T)$ |
 
 ## Flows
 

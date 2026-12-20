@@ -40,7 +40,7 @@ $(0, 0)$ and use moves of 3 (AID) or 6 (WorldStrat) pixels.
 
 The $N$ agents share one set of weights (`ModelsWrapper`). At reset, the recurrent states
 $h, c, \hat h, \hat c$ are drawn from $\mathcal{N}(0, 1)$ and the messages are zero, at training
-and at evaluation alike. At each step $t = 0, \dots, T-1$, for every agent $i$:
+and at evaluation alike. At each step $t = 0, \dots, T$, for every agent $i$:
 
 | | operation | network (paper's name) |
 |---|---|---|
@@ -55,14 +55,16 @@ and at evaluation alike. At each step $t = 0, \dots, T-1$, for every agent $i$:
 | value | $V_i(t) = \mathcal{V}(\hat h_i)$ | none |
 | prediction | $q_i(t) = Q(h_i) \in \mathbb{R}^M$, logits | $q_{\theta_8}$ |
 
-The environment then moves every window by $a_i(t)$. A message sent at step $t$ is read at step
+For $t < T$ the environment then moves every window by $a_i(t)$. Step $T$ reads $o_i(T)$, the
+window the last move led to: its prediction $q_i(T)$ is kept, its action and value are discarded.
+An episode holds $T$ actions and $T+1$ predictions. A message sent at step $t$ is read at step
 $t+1$.
 
 ## Decision
 
 The vote of step $t$ is the mean of the agents' logits, the class its argmax:
 
-$$\bar q(t) = \frac{1}{N} \sum_{i=1}^{N} q_i(t), \qquad \hat y = \arg\max_k \bar q_k(T-1)$$
+$$\bar q(t) = \frac{1}{N} \sum_{i=1}^{N} q_i(t), \qquad \hat y = \arg\max_k \bar q_k(T)$$
 
 Evaluation (`eval_prec`, `eval_recs`, `test`, `infer`) reads the last step only. Actions are
 sampled from $\pi$ at evaluation too: with the random positions and recurrent states, two
@@ -76,15 +78,16 @@ a uniform guess:
 $$r_i(t) = \frac{\log M - \mathrm{CE}\big(q_i(t), y\big)}{\log M} = 1 + \frac{\log \mathrm{softmax}(q_i(t))_y}{\log M}$$
 
 $r = 0$ for a uniform prediction, $r \to 1$ for a certain and correct one, unbounded below.
-Discounted return and advantage:
+The action $a_i(t)$ is credited with the rewards of the predictions made after it, $r_i(t)$ being
+fixed before $a_i(t)$ is drawn. Discounted return and advantage, for $t = 0, \dots, T-1$:
 
-$$G_i(t) = \sum_{k=t}^{T-1} \gamma^{k-t}\, r_i(k), \qquad A_i(t) = G_i(t) - V_i(t), \qquad \hat A = \frac{A - \operatorname{mean}(A)}{\operatorname{std}(A) + 10^{-8}}$$
+$$G_i(t) = \sum_{k=t+1}^{T} \gamma^{k-t-1}\, r_i(k), \qquad A_i(t) = G_i(t) - V_i(t), \qquad \hat A = \frac{A - \operatorname{mean}(A)}{\operatorname{std}(A) + 10^{-8}}$$
 
-mean and standard deviation taken over every step, agent and image of the batch.
+mean and standard deviation taken over every action, agent and image of the batch.
 
 ## Loss
 
-$$\mathcal{L} = \operatorname{mean}_{t, i, b}\Big[\underbrace{-\log \pi_i\big(a_i(t)\big)\, \mathrm{sg}(\hat A_i(t))}_{\texttt{path\_loss}} + \underbrace{\mathrm{CE}\big(\bar q(t), y\big)}_{\texttt{error}} + \mathrm{SmoothL1}\big(V_i(t), \mathrm{sg}(G_i(t))\big)\Big]$$
+$$\mathcal{L} = \underbrace{\operatorname{mean}_{t < T,\, i,\, b}\Big[-\log \pi_i\big(a_i(t)\big)\, \mathrm{sg}(\hat A_i(t))\Big]}_{\texttt{path\_loss}} + \underbrace{\operatorname{mean}_{t \le T,\, b}\, \mathrm{CE}\big(\bar q(t), y\big)}_{\texttt{error}} + \operatorname{mean}_{t < T,\, i,\, b}\, \mathrm{SmoothL1}\big(V_i(t), \mathrm{sg}(G_i(t))\big)$$
 
 $\mathrm{sg}$ = stop-gradient: the reward carries no gradient. The prediction head is trained by
 the supervised term `error` only, the policy head by the policy-gradient term only, the value head

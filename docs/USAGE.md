@@ -26,7 +26,7 @@ training run: `marl.json` does not record them.
 |---|---|---|
 | `--run-id` | required | MLflow run name `train_<id>` (`train` only; required by every mode) |
 | `-a`, `--agents` | `3` | number of agents $N$ |
-| `--step` | `7` | steps per episode $T$ |
+| `--step` | `7` | moves per episode $T$, between $T+1$ observations |
 | `--cuda` | off | run on CUDA |
 
 ## Train

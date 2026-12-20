@@ -14,9 +14,13 @@ class EpisodeOutput:
 
 @dataclass
 class EpisodeDetailedOutput:
+    # observations o(0) .. o(T): [Ns + 1, Na, Nb, Nc]
     step_preds: th.Tensor
+    # actions a(0) .. a(T - 1): [Ns, Na, Nb]
     step_log_probas: th.Tensor
+    # [Ns, Na, Nb]
     step_values: th.Tensor
+    # observed positions p(0) .. p(T): [Ns + 1, Na, Nb, d]
     step_pos: th.Tensor
 
 
@@ -39,14 +43,14 @@ class EpisodeSampler:
         self.__agents.reset(batch_size)
 
         step_pos = th.zeros(
-            self.__nb_step,
+            self.__nb_step + 1,
             *self.__env.positions.size(),
             dtype=th.long,
             device=device,
         )
 
         step_preds = th.zeros(
-            self.__nb_step,
+            self.__nb_step + 1,
             len(self.__agents),
             batch_size,
             self.__agents.nb_class,
@@ -68,14 +72,20 @@ class EpisodeSampler:
         )
 
         for t in range(self.__nb_step):
+            step_pos[t] = self.__env.positions
+
             output = self.__agents.act(obs, self.__env.normalized_positions)
             obs = self.__env.step(output.actions)
-
-            step_pos[t] = self.__env.positions
 
             step_preds[t] = output.predictions
             step_probas[t] = output.actions_log_probs
             step_values[t] = output.values
+
+        # read o(T): the last move is observed, the action drawn here is not
+        step_pos[-1] = self.__env.positions
+        step_preds[-1] = self.__agents.act(
+            obs, self.__env.normalized_positions
+        ).predictions
 
         return EpisodeDetailedOutput(
             step_preds, step_probas, step_values, step_pos
