@@ -108,8 +108,9 @@ classes; a class never predicted counts as precision 0, a class absent as recall
 - **Reward**: per agent and per step, normalised cross-entropy of the agent's own prediction,
   discounted by $\gamma$. The paper rewards once, at the end of the episode, with
   $r = -f_l(\bar q(T) - e_y)$, $f_l$ a differentiable loss (e.g. L2), and no discount.
-- **Gradient of the reward**: detached here. The paper keeps $r$ differentiable and adds
-  $\nabla r$ to the REINFORCE term; it has no supervised loss besides.
+- **Reward gradient**: the paper's reward $r = -f_l(\bar q(T) - e_y)$ is differentiable;
+  $-\nabla r$ is a supervised gradient on the final vote, the paper's only one. Here the reward
+  is detached and that role is held by `error`, the cross-entropy of the vote at every step.
 - **Supervised term**: cross-entropy of the vote $\bar q(t)$ at every step, not only at $T$.
 - **Critic**: a value head on the action unit, advantage standardised per batch (A2C). The paper
   has no baseline and no critic.
