@@ -154,7 +154,7 @@ def train_main(
     test_dataset_ori = Subset(dataset_tmp, idx_test)
     test_dataset = Subset(dataset, idx_test)
 
-    test_idx = randint(0, len(test_dataset_ori))
+    test_idx = randint(0, len(test_dataset_ori) - 1)
 
     visualize_steps(
         episode_sampler,
