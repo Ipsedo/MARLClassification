@@ -1,0 +1,17 @@
+# train_resisc45_1
+
+| identity | |
+|---|---|
+| run | `train_resisc45_1` (MLflow `767ac3aedc5e4218ba69818857db1b19`) |
+| launched | 2026-12-20 11:28:00 +0100 |
+| host | the-voyager |
+| status at capture | RUNNING |
+| commit at launch | `4416caa7` (mlflow tag) |
+| uncommitted at capture | no |
+| output dir | `./out/resisc45_1` |
+
+Parameters: `actions=[[1, 0], [-1, 0], [0, 1], [0, -1], [0, 0]]`, `batch_size=8`, `cuda=True`, `device=cuda`, `ft_extr_str=resisc45`, `gamma=0.99`, `hidden_size_action=512`, `hidden_size_belief=512`, `hidden_size_linear_action=758`, `hidden_size_linear_belief=768`, `hidden_size_msg=64`, `hidden_size_msg_output=96`, `hidden_size_state=16`, `img_size=256`, `learning_rate=0.001`, `nb_agent=16`, `nb_class=45`, `nb_epoch=50`, `resources_dir=./resources`, `run_id=resisc45_1`, `state_dim=2`, `step=16`, `window_size=12`
+
+## Hypothesis
+
+## Established facts
