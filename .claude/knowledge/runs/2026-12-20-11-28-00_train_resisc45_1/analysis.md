@@ -79,8 +79,11 @@ Means between two evaluations; critic = `loss − error − path_loss`.
 - Established ([move_ablation.md](move_ablation.md)): the moves serve the vote, +7.2 ± 0.6 pts
   accuracy over static agents at epoch 47; the learned policy is one constant action (`[-1, 0]`)
   from epoch 10, independent of the image.
-- Undecided: whether the critic fits the returns; whether the gain of the moves is coverage or the
-  networks tuned to their single trajectory.
+- Established ([move_ablation.md](move_ablation.md)): of the +7.2 pts, ≈ 4.7 come from moving at
+  all (other fixed scans, never executed by the policy: 0.775–0.794 accuracy vs 0.738 static) and
+  ≈ 2.5 from the learned direction (+1.6 to +3.6 pts over each other scan).
+- Undecided: whether the critic fits the returns; whether the direction's advantage is the networks
+  tuned to their single trajectory or a property of the images.
 
 ## Options
 
@@ -88,7 +91,5 @@ Means between two evaluations; critic = `loss − error − path_loss`.
   epoch 47 (chosen here, before the test).
 - Critic fit, fast evaluator: load a checkpoint on CPU, a few batches, compare `step_values` to
   `returns` (explained variance, and the error of a constant baseline). Under 1 min, no GPU.
-- Coverage vs tuned trajectory, fast evaluator: the three other constant scans at epoch 47,
-  `move_ablation.py` extended by a scripted constant action.
 - Noise floor: a second identical run (training gate) before any comparison of RESISC45 runs
   under ~2 pts.

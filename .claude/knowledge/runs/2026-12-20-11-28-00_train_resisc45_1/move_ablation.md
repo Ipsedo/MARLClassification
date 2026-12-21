@@ -58,7 +58,26 @@ of this collapse.
 - Established: moving serves the vote at epoch 47 (+7.2 ± 0.6 pts over static, paired, mostly
   training images).
 - Established: the learned policy is constant from epoch 10; it does not depend on the image.
-- Undecided: whether the gain over random comes from coverage (a straight scan sees 336 distinct
-  pixels per agent, a random walk fewer) or from the networks being tuned to this one trajectory.
-  Fast evaluator: the three other constant scans (`[1,0]`, `[0,1]`, `[0,-1]`) at epoch 47 — equal
-  to the learned scan ⟹ coverage; lower ⟹ tuned to the trajectory.
+- Coverage vs trajectory: see the fixed scans below.
+
+## Fixed scans (epoch 47, same 4 500 images, same seeds)
+
+Each scan executes one action at every step for every agent (`--conditions const<i>`); known
+answers met on 90 images: `const1` = `learned` exactly, `const4` = `static` exactly.
+
+| moves executed | accuracy | macro precision | mean L1 displacement (px) | learned − condition |
+|---|---|---|---|---|
+| learned = up `[-1,0]` | **0.810** | **0.816** | 15.4 | — |
+| left `[0,-1]` | 0.794 | 0.800 | 15.5 | +1.6 ± 0.6 pts |
+| right `[0,1]` | 0.786 | 0.793 | 15.5 | +2.4 ± 0.6 pts |
+| down `[1,0]` | 0.775 | 0.781 | 15.5 | +3.6 ± 0.6 pts |
+| uniform random | 0.768 | 0.775 | 4.0 | +4.2 ± 0.6 pts |
+| none (static) | 0.738 | 0.749 | 0 | +7.2 ± 0.6 pts |
+
+- Established: a fixed scan the policy never executed, same length and coverage, already gains
+  +3.7 to +5.6 pts over static (mean of the three other scans 0.785): most of the gain of the
+  moves is seeing more of the image.
+- Established: the learned direction beats every other scan by 1.6 to 3.6 pts (≥ 2.7 standard
+  errors): the remaining ≈ 2.5 pts are tied to that one direction.
+- Undecided: whether that tie is the networks tuned to the only trajectory they were trained on,
+  or the upward scan being better on RESISC45 images. Not separated by this measurement.

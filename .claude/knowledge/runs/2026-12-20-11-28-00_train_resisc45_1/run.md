@@ -24,3 +24,8 @@ Parameters: `actions=[[1, 0], [-1, 0], [0, 1], [0, -1], [0, 0]]`, `batch_size=8`
   saved). The learned policy is one constant action `[-1, 0]` from epoch 10 (frequency 0.997 at
   epoch 10, 1.000 at 20, 35, 47), independent of the image. [move_ablation.md](move_ablation.md)
   `ev=4416caa7 on=episode,environment,network,reward,loss,instrument`
+- Of the +7.2 pts of the moves at epoch 47, fixed scans in the three directions the policy never
+  executes reach 0.775–0.794 accuracy (static 0.738, learned up-scan 0.810, same 4 500 images):
+  ≈ 4.7 pts come from moving, ≈ 2.5 from the learned direction (each other scan 1.6–3.6 pts
+  below, ≥ 2.7 SE). [move_ablation.md](move_ablation.md)
+  `ev=4416caa7 on=episode,environment,network,reward,loss,instrument`
