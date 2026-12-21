@@ -19,3 +19,8 @@ Parameters: `actions=[[1, 0], [-1, 0], [0, 1], [0, -1], [0, 0]]`, `batch_size=8`
   best 0.750 precision / 0.745 recall at epoch 47 (step 160 656), checkpoint to keep. No collapse
   to a class, no overfit (eval never ↓ over ≥ 2 epochs; train − eval gap +6 pts at epoch 49).
   `ev=4416caa7 on=reward,loss,episode,environment,network,dataset,split,hyperparams,eval`
+- Moves serve at epoch 47: accuracy 0.810 learned vs 0.768 random vs 0.738 static moves, paired
+  differences +4.2 ± 0.6 and +7.2 ± 0.6 pts (4 500 images, ≈ 85 % training images, split not
+  saved). The learned policy is one constant action `[-1, 0]` from epoch 10 (frequency 0.997 at
+  epoch 10, 1.000 at 20, 35, 47), independent of the image. [move_ablation.md](move_ablation.md)
+  `ev=4416caa7 on=episode,environment,network,reward,loss,instrument`
