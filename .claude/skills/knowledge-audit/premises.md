@@ -16,5 +16,5 @@ Paths are current paths; a glob is kept wide enough to also match the old names 
 | split | `src/marl_classification/train*` | train / eval split, data loaders, per-epoch evaluation and checkpoints |
 | hyperparams | `src/marl_classification/__main__*` `src/marl_classification/config*` | CLI options and their defaults, model config |
 | eval | `src/marl_classification/eval*` `src/marl_classification/metrics*` | test-set evaluation, precision / recall, confusion matrix |
-| instrument | `.claude/skills/analyze-run/scripts` `.claude/skills/compare-runs/scripts` | the harness's readers of MLflow runs |
+| instrument | `.claude/skills/analyze-run/scripts` `.claude/skills/compare-runs/scripts` `.claude/skills/rl-hypothesis/scripts` | the harness's readers of MLflow runs and its inference probes on checkpoints |
 | owner | | the developer's preference or principle: never stale |
