@@ -124,3 +124,33 @@ Critic fit (learned condition; returns as `trainer.py`, γ 0.99):
   heavy-tailed below (min −285 against a reward ceiling of 1 per step): the reward
   $(\log C - \mathrm{CE})/\log C$ is unbounded below.
   `ev=4416caa7 on=episode,environment,network,reward,loss,instrument`
+
+## Coverage: vote over episodes, larger strides (2026-12-21)
+
+Same instrument, same 4 500 images, epoch 47. `vote[...]` averages the agent-mean logits of the
+last step over episodes from redrawn starts (`#k`): 16 × K agents, each episode blind to the
+others. `const1*k` = the up-scan with every displacement × k, a stride never trained on. Known
+answers met on 96 images: `const1*1` = `learned`, `const4*8` = `static`, `vote[learned]` and
+`vote[learned,learned]` = `learned`.
+
+| condition | accuracy | step 4 | step 8 | mean L1 displacement (px) |
+|---|---|---|---|---|
+| learned (up-scan, 1 px) | 0.810 | 0.782 | 0.792 | 15.4 |
+| vote over 2 episodes | 0.858 | | | |
+| vote over 4 episodes | **0.879** | | | |
+| up-scan, 2 px | 0.812 | 0.790 | 0.808 | 29.8 |
+| up-scan, 4 px | 0.796 | **0.802** | 0.806 | 55.1 |
+| up-scan, 8 px | 0.723 | 0.799 | 0.787 | 92.4 |
+| static | 0.738 | 0.746 | 0.743 | 0 |
+
+Paired against `learned`: 2 px +0.1 ± 0.5, 4 px −1.4 ± 0.6, 8 px −8.7 ± 0.7 pts; single
+episodes from other starts −0.1 to −1.7 pts.
+
+- Established: at fixed networks, 4 episodes voting (4 × the pixels seen) reach 0.879, +6.9 pts
+  over one episode. Confounded: the vote also averages the noise of one episode; seeing more and
+  averaging are not separated.
+- Established: at step 4, every larger stride beats the 1 px scan (0.790–0.802 vs 0.782); at
+  step 16, 4 and 8 px fall below it. The networks were trained on 1 px only and agents moving
+  8 px up for 16 steps reach the top border (a blocked move leaves the agent in place): the fall
+  is not separated into distribution shift and border.
+  `ev=4416caa7 on=episode,environment,network,instrument`

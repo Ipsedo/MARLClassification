@@ -35,3 +35,7 @@ Parameters: `actions=[[1, 0], [-1, 0], [0, 1], [0, -1], [0, 0]]`, `batch_size=8`
   critic explains ≈ 30 % of return variance (epochs 5, 47); returns reach −285, the reward being
   unbounded below. [move_ablation.md](move_ablation.md)
   `ev=4416caa7 on=episode,environment,network,reward,loss,instrument`
+- Coverage limits the vote at epoch 47: 4 episodes from redrawn starts voting reach 0.879
+  accuracy vs 0.810 for one (+6.9 pts, confounded with averaging episode noise); untrained larger
+  strides beat 1 px at step 4 (0.790–0.802 vs 0.782) and fall below it by step 16.
+  [move_ablation.md](move_ablation.md) `ev=4416caa7 on=episode,environment,network,instrument`
