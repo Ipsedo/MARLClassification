@@ -10,7 +10,17 @@ replaces only the moves the environment executes:
 
 Per batch the global RNG is reseeded before each condition, so start positions, initial
 hidden states and the policy's own draws are identical across conditions: only the executed
-moves differ. Prediction: last step, mean over agents, as ``eval.py``.
+moves differ. A suffix ``#k`` (e.g. ``const1#2``) shifts that seed, redrawing start positions
+and initial states: repeats of one condition give the chance level of a per-image oracle.
+Prediction: last step, mean over agents, as ``eval.py``.
+
+Per-image oracle (``--oracle``): accuracy when each image keeps whichever listed condition
+classifies it right, over each comma-separated group of conditions given; compare a group of
+distinct scans with a group of seed repeats of one scan.
+
+Critic fit (first condition): the training returns (``classification_rewards`` then
+``discounted_returns`` on steps 1..T, as ``trainer.py``) against the critic's ``step_values``,
+as R^2 and mean absolute error, beside a constant baseline (the mean return per step).
 
 Population: a class-stratified sample of the dataset folder. The run's held-out split is
 not saved (unseeded ``randperm`` in ``train.py``): on the dataset the run trained on, about
@@ -31,6 +41,10 @@ from marl_classification.core import EpisodeSampler
 from marl_classification.core.environment import Environment
 from marl_classification.metrics import ConfusionMeter
 from marl_classification.registry import default_image_pipeline
+from marl_classification.training import (
+    classification_rewards,
+    discounted_returns,
+)
 
 DEFAULT_CONDITIONS = "learned,random,static"
 
@@ -59,6 +73,8 @@ class SubstitutedEnvironment(Environment):
             action_indices = th.full_like(
                 action_indices, int(self.condition.removeprefix("const"))
             )
+        else:
+            assert self.condition == "learned", self.condition
         self.executed.append(action_indices.flatten().cpu())
         return super().step(action_indices)
 
@@ -102,6 +118,13 @@ def main():
         help="comma-separated, among learned, random, static, const<i>; "
         "differences are paired against the first",
     )
+    p.add_argument(
+        "--oracle",
+        action="append",
+        default=[],
+        help="comma-separated group of conditions for a per-image oracle; repeatable",
+    )
+    p.add_argument("--gamma", type=float, default=0.99, help="as the run")
     p.add_argument("--json", type=Path, help="write the result here")
     args = p.parse_args()
     conditions = args.conditions.split(",")
@@ -142,6 +165,7 @@ def main():
     displacement = {c: [] for c in conditions}
     executed = {c: [] for c in conditions}
     step_correct = {c: [] for c in conditions}
+    critic = {"returns": [], "values": []}
     t0 = time.time()
     with th.no_grad():
         for b, (x, y) in enumerate(loader):
@@ -149,8 +173,11 @@ def main():
                 break
             x, y = x.to(device), y.to(device)
             for c in conditions:
-                th.manual_seed(args.seed * 100_003 + b)
-                env.condition, env.executed = c, []
+                base, _, shift = c.partition("#")
+                th.manual_seed(
+                    args.seed * 100_003 + b + 7_919 * int(shift or 0)
+                )
+                env.condition, env.executed = base, []
                 out = sampler.run_episode(x)
                 pred = out.step_preds[-1].mean(dim=0)
                 meters[c].add(pred, y)
@@ -160,6 +187,12 @@ def main():
                 disp = (out.step_pos[-1] - out.step_pos[0]).abs().sum(-1)
                 displacement[c].append(disp.float().flatten().cpu())
                 executed[c].append(th.cat(env.executed))
+                if c == conditions[0]:
+                    rewards = classification_rewards(out.step_preds, y)
+                    critic["returns"].append(
+                        discounted_returns(rewards[1:], args.gamma).cpu()
+                    )
+                    critic["values"].append(out.step_values.cpu())
     elapsed = time.time() - t0
 
     res = {
@@ -188,7 +221,34 @@ def main():
         m, se = paired_diff(correct[ref], correct[c])
         res[f"{ref}_minus_{c}_accuracy"] = {"mean": m, "se": se}
 
+    for group in args.oracle:
+        members = group.split(",")
+        hit = th.stack([correct[c] for c in members]).any(dim=0)
+        res[f"oracle[{group}]"] = {
+            "accuracy": hit.float().mean().item(),
+            "best_member_accuracy": max(
+                correct[c].float().mean().item() for c in members
+            ),
+        }
+
+    g = th.cat(critic["returns"], dim=-1)
+    v = th.cat(critic["values"], dim=-1)
+    g_step = g.mean(dim=(1, 2), keepdim=True)
+    res["critic_fit"] = {
+        "condition": conditions[0],
+        "r2": (1 - ((g - v) ** 2).sum() / ((g - g.mean()) ** 2).sum()).item(),
+        "mae": (g - v).abs().mean().item(),
+        "mae_constant_per_step": (g - g_step).abs().mean().item(),
+        "return_mean": g.mean().item(),
+        "return_std": g.std().item(),
+        "return_min": g.min().item(),
+        "value_mean": v.mean().item(),
+    }
+
     print(json.dumps(res, indent=1))
+    res["per_image_correct"] = {
+        c: correct[c].int().tolist() for c in conditions
+    }
     if args.json:
         args.json.write_text(json.dumps(res, indent=1))
 
