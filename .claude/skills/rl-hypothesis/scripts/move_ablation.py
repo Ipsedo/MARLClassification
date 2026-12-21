@@ -12,6 +12,8 @@ Per batch the global RNG is reseeded before each condition, so start positions, 
 hidden states and the policy's own draws are identical across conditions: only the executed
 moves differ. A suffix ``#k`` (e.g. ``const1#2``) shifts that seed, redrawing start positions
 and initial states: repeats of one condition give the chance level of a per-image oracle.
+A suffix ``*k`` (e.g. ``const1*8``) multiplies every displacement of the action set by ``k``:
+a stride the networks were never trained on.
 Prediction: last step, mean over agents, as ``eval.py``.
 
 Per-image oracle (``--oracle``): accuracy when each image keeps whichever listed condition
@@ -21,6 +23,10 @@ distinct scans with a group of seed repeats of one scan.
 Critic fit (first condition): the training returns (``classification_rewards`` then
 ``discounted_returns`` on steps 1..T, as ``trainer.py``) against the critic's ``step_values``,
 as R^2 and mean absolute error, beside a constant baseline (the mean return per step).
+
+Vote (``--vote``): accuracy of the mean, over a group of conditions, of the agent-mean logits
+of the last step; over seed repeats it is a team of several times the agents, each episode
+blind to the others.
 
 Population: a class-stratified sample of the dataset folder. The run's held-out split is
 not saved (unseeded ``randperm`` in ``train.py``): on the dataset the run trained on, about
@@ -124,6 +130,12 @@ def main():
         default=[],
         help="comma-separated group of conditions for a per-image oracle; repeatable",
     )
+    p.add_argument(
+        "--vote",
+        action="append",
+        default=[],
+        help="comma-separated group of conditions whose predictions are averaged; repeatable",
+    )
     p.add_argument("--gamma", type=float, default=0.99, help="as the run")
     p.add_argument("--json", type=Path, help="write the result here")
     args = p.parse_args()
@@ -143,10 +155,22 @@ def main():
     )
 
     agents = MultiAgent(args.nb_agent, nets)
-    env = SubstitutedEnvironment(
-        cfg.actions, cfg.window_size, th.Generator().manual_seed(args.seed + 1)
-    )
-    sampler = EpisodeSampler(agents, env, args.step)
+
+    def parse(condition):
+        """condition -> (base, stride, seed shift)"""
+        rest, _, shift = condition.partition("#")
+        base, _, stride = rest.partition("*")
+        return base, int(stride or 1), int(shift or 0)
+
+    envs, samplers = {}, {}
+    for stride in sorted({parse(c)[1] for c in conditions}):
+        envs[stride] = SubstitutedEnvironment(
+            [[d * stride for d in a] for a in cfg.actions],
+            cfg.window_size,
+            th.Generator().manual_seed(args.seed + 1),
+        )
+        samplers[stride] = EpisodeSampler(agents, envs[stride], args.step)
+    env = envs[parse(conditions[0])[1]]
 
     dataset = ImageFolder(args.data, transform=default_image_pipeline())
     run_classes = json.loads((run_dir / "class_to_idx.json").read_text())
@@ -166,20 +190,25 @@ def main():
     executed = {c: [] for c in conditions}
     step_correct = {c: [] for c in conditions}
     critic = {"returns": [], "values": []}
+    voted = {c for g in args.vote for c in g.split(",")}
+    preds = {c: [] for c in conditions if c in voted}
+    labels = []
     t0 = time.time()
     with th.no_grad():
         for b, (x, y) in enumerate(loader):
             if args.max_batches and b >= args.max_batches:
                 break
             x, y = x.to(device), y.to(device)
+            labels.append(y.cpu())
             for c in conditions:
-                base, _, shift = c.partition("#")
-                th.manual_seed(
-                    args.seed * 100_003 + b + 7_919 * int(shift or 0)
-                )
+                base, stride, shift = parse(c)
+                th.manual_seed(args.seed * 100_003 + b + 7_919 * shift)
+                env = envs[stride]
                 env.condition, env.executed = base, []
-                out = sampler.run_episode(x)
+                out = samplers[stride].run_episode(x)
                 pred = out.step_preds[-1].mean(dim=0)
+                if c in preds:
+                    preds[c].append(pred.cpu())
                 meters[c].add(pred, y)
                 correct[c].append((pred.argmax(-1) == y).cpu())
                 step_pred = out.step_preds.mean(dim=1).argmax(-1)
@@ -220,6 +249,19 @@ def main():
     for c in conditions[1:]:
         m, se = paired_diff(correct[ref], correct[c])
         res[f"{ref}_minus_{c}_accuracy"] = {"mean": m, "se": se}
+
+    y_all = th.cat(labels)
+    for group in args.vote:
+        members = group.split(",")
+        mean_pred = th.stack([th.cat(preds[c]) for c in members]).mean(dim=0)
+        hit = mean_pred.argmax(-1) == y_all
+        res[f"vote[{group}]"] = {
+            "accuracy": hit.float().mean().item(),
+            "best_member_accuracy": max(
+                correct[c].float().mean().item() for c in members
+            ),
+        }
+        correct[f"vote[{group}]"] = hit
 
     for group in args.oracle:
         members = group.split(",")
