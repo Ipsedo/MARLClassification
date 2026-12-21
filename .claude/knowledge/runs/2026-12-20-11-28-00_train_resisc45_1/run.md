@@ -15,3 +15,7 @@ Parameters: `actions=[[1, 0], [-1, 0], [0, 1], [0, -1], [0, 0]]`, `batch_size=8`
 ## Hypothesis
 
 ## Established facts
+- Finished 50/50 epochs. Eval precision plateaus at 0.744 ± 0.006 (mean ± sd over epochs 40–49);
+  best 0.750 precision / 0.745 recall at epoch 47 (step 160 656), checkpoint to keep. No collapse
+  to a class, no overfit (eval never ↓ over ≥ 2 epochs; train − eval gap +6 pts at epoch 49).
+  `ev=4416caa7 on=reward,loss,episode,environment,network,dataset,split,hyperparams,eval`
