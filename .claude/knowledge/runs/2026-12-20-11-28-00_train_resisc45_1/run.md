@@ -29,3 +29,9 @@ Parameters: `actions=[[1, 0], [-1, 0], [0, 1], [0, -1], [0, 0]]`, `batch_size=8`
   ≈ 4.7 pts come from moving, ≈ 2.5 from the learned direction (each other scan 1.6–3.6 pts
   below, ≥ 2.7 SE). [move_ablation.md](move_ablation.md)
   `ev=4416caa7 on=episode,environment,network,reward,loss,instrument`
+- Per image, choosing the scan direction gains no more than redrawing the starts of the up-scan
+  (oracle over 4 directions 0.928 vs over 4 starts 0.948, −2.1 ± 0.35 pts, epoch 47, 4 500
+  images); at epoch 5 the directions lie within 2.2 pts, so up's lead is co-adaptation. The
+  critic explains ≈ 30 % of return variance (epochs 5, 47); returns reach −285, the reward being
+  unbounded below. [move_ablation.md](move_ablation.md)
+  `ev=4416caa7 on=episode,environment,network,reward,loss,instrument`

@@ -81,3 +81,46 @@ answers met on 90 images: `const1` = `learned` exactly, `const4` = `static` exac
   errors): the remaining ≈ 2.5 pts are tied to that one direction.
 - Undecided: whether that tie is the networks tuned to the only trajectory they were trained on,
   or the upward scan being better on RESISC45 images. Not separated by this measurement.
+
+## Per-image oracle and critic fit (2026-12-21)
+
+Same instrument, same 4 500 images; `#k` redraws start positions and initial states only
+(`learned#k` = the same up-scan from other starts). Known answers met on 96 images:
+`oracle[learned,const1]` = `learned`; `learned` = `const1` bit for bit. Oracle = an image counts
+as right if any member of the group classifies it right.
+
+| epoch 47 | accuracy |
+|---|---|
+| learned (up-scan) | 0.810 |
+| up-scan from 3 other starts (`learned#1..3`) | 0.802, 0.793, 0.810 |
+| oracle over 4 directions (up, down, right, left) | 0.928 |
+| oracle over 4 starts of the up-scan | **0.948** |
+
+Paired per image: directions − starts −2.1 ± 0.35 pts; directions − learned +11.8 ± 0.5 pts.
+
+| epoch 5 (policy mixed: up 0.27, left 0.60, stay 0.13) | accuracy |
+|---|---|
+| learned | 0.584 |
+| up / left / down / right | 0.580 / 0.584 / 0.574 / 0.562 |
+| static | 0.534 |
+
+Critic fit (learned condition; returns as `trainer.py`, γ 0.99):
+
+| epoch | R² | MAE | MAE of a constant per step | return mean | return sd | return min |
+|---|---|---|---|---|---|---|
+| 5 | 0.28 | 6.75 | 8.77 | −4.4 | 13.3 | −204 |
+| 47 | 0.30 | 6.75 | 9.55 | −3.3 | 14.5 | −285 |
+
+- Established: choosing the scan direction per image gains no more than redrawing the starts of
+  one scan (oracle 0.928 vs 0.948, −2.1 ± 0.35 pts). The +12 pts of headroom over the learned
+  scan is chance spread of the episode, not image-dependent value of the direction.
+- Established: at epoch 5 the four directions lie within 2.2 pts (up 0.580, left 0.584); up's
+  1.6–3.6 pt lead at epoch 47 grew with training on that single trajectory (co-adaptation), not
+  from the images.
+- Established: one image's correctness depends heavily on the starts (single episode 0.79–0.81,
+  any-of-4 0.948). Whether a vote over several episodes gains is not measured (predictions not
+  saved).
+- Established: the critic explains ≈ 30 % of return variance at epochs 5 and 47. Returns are
+  heavy-tailed below (min −285 against a reward ceiling of 1 per step): the reward
+  $(\log C - \mathrm{CE})/\log C$ is unbounded below.
+  `ev=4416caa7 on=episode,environment,network,reward,loss,instrument`
