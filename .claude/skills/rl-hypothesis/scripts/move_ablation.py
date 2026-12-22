@@ -14,7 +14,17 @@ moves differ. A suffix ``#k`` (e.g. ``const1#2``) shifts that seed, redrawing st
 and initial states: repeats of one condition give the chance level of a per-image oracle.
 A suffix ``*k`` (e.g. ``const1*8``) multiplies every displacement of the action set by ``k``:
 a stride the networks were never trained on.
+A suffix ``@k`` (e.g. ``learned@2``) keeps the start positions and redraws the initial hidden
+states and the policy's draws: repeats that share their starts, against ``#k`` repeats, separate
+what a vote gains by averaging from what it gains by seeing other places.
 Prediction: last step, mean over agents, as ``eval.py``.
+
+Per step of the episode, for every condition: frequency of each executed action; share of
+refused moves (a displacement asked, the agent stayed: it would have left the image); share of
+the image seen by the team so far, and the pixels each agent adds to it (an agent that moves
+``s`` px onto unseen ground adds ``s * window``); probability the policy gave to its own draw.
+Per zone: executed-action frequencies by the borders within one stride of the agent before the
+move (``top`` = low index of the first dimension, the direction of a negative displacement).
 
 Per-image oracle (``--oracle``): accuracy when each image keeps whichever listed condition
 classifies it right, over each comma-separated group of conditions given; compare a group of
@@ -26,7 +36,7 @@ as R^2 and mean absolute error, beside a constant baseline (the mean return per 
 
 Vote (``--vote``): accuracy of the mean, over a group of conditions, of the agent-mean logits
 of the last step; over seed repeats it is a team of several times the agents, each episode
-blind to the others.
+blind to the others. Reported with the share of the image seen by the union of its episodes.
 
 Population: a class-stratified sample of the dataset folder. The run's held-out split is
 not saved (unseeded ``randperm`` in ``train.py``): on the dataset the run trained on, about
@@ -62,8 +72,15 @@ class SubstitutedEnvironment(Environment):
         super().__init__(actions, window_size)
         self.condition = "learned"
         self.generator = generator
+        self.reseed: int | None = None
         self.executed: list[th.Tensor] = []
         self.no_move = [list(a) for a in actions].index([0] * len(actions[0]))
+
+    def reset(self, img_batch, nb_agents):
+        obs = super().reset(img_batch, nb_agents)
+        if self.reseed is not None:
+            th.manual_seed(self.reseed)
+        return obs
 
     def step(self, action_indices):
         if self.condition == "random":
@@ -97,6 +114,54 @@ def stratified_indices(dataset, per_class, seed):
     return out
 
 
+ZONE_BORDERS = ("top", "bottom", "left", "right")
+
+
+def seen_mask(pos, window, sizes):
+    """[Na, Nb, 2] positions -> [Nb, H, W]: pixels inside the window of an agent."""
+    inside = []
+    for d, s in enumerate(sizes):
+        v = th.arange(s, device=pos.device)
+        low = pos[..., d, None]
+        inside.append((low <= v) & (v < low + window))
+    return (inside[0][..., :, None] & inside[1][..., None, :]).any(dim=0)
+
+
+def team_coverage(step_pos, window, sizes):
+    """[Ns + 1, Na, Nb, 2] -> share of the image seen by the team up to each
+    step, [Ns + 1, Nb], and the pixels seen over the episode, [Nb, H, W]."""
+    seen = th.zeros(
+        step_pos.size(2), *sizes, dtype=th.bool, device=step_pos.device
+    )
+    shares = []
+    for pos in step_pos:
+        seen = seen | seen_mask(pos, window, sizes)
+        shares.append(seen.flatten(1).float().mean(dim=1))
+    return th.stack(shares), seen
+
+
+def refused_moves(step_pos, moves):
+    """[Ns, Na, Nb]: a displacement was asked ([Ns, Na, Nb, 2]) and the agent stayed."""
+    stayed = (step_pos[1:] == step_pos[:-1]).all(dim=-1)
+    return stayed & (moves.abs().sum(dim=-1) > 0)
+
+
+def border_zones(pos, reach, window, sizes):
+    """[..., 2] positions -> [...] code with one bit per border within ``reach`` px,
+    in the order of ZONE_BORDERS: a move of ``reach`` px towards it is refused.
+    """
+    code = th.zeros(pos.shape[:-1], dtype=th.long, device=pos.device)
+    for d, s in enumerate(sizes):
+        code |= (pos[..., d] < reach).long() << (2 * d)
+        code |= (pos[..., d] + reach + window >= s).long() << (2 * d + 1)
+    return code
+
+
+def zone_name(code):
+    borders = [n for i, n in enumerate(ZONE_BORDERS) if code >> i & 1]
+    return "+".join(borders) or "interior"
+
+
 def paired_diff(a, b):
     """Mean and standard error of the per-image difference of correctness a - b."""
     d = a.float() - b.float()
@@ -121,8 +186,9 @@ def main():
     p.add_argument(
         "--conditions",
         default=DEFAULT_CONDITIONS,
-        help="comma-separated, among learned, random, static, const<i>; "
-        "differences are paired against the first",
+        help="comma-separated, among learned, random, static, const<i>, with "
+        "optional suffixes *k (stride), #k (starts redrawn), @k (states "
+        "redrawn); differences are paired against the first",
     )
     p.add_argument(
         "--oracle",
@@ -157,10 +223,11 @@ def main():
     agents = MultiAgent(args.nb_agent, nets)
 
     def parse(condition):
-        """condition -> (base, stride, seed shift)"""
-        rest, _, shift = condition.partition("#")
+        """condition -> (base, stride, start shift, state shift)"""
+        rest, _, state = condition.partition("@")
+        rest, _, shift = rest.partition("#")
         base, _, stride = rest.partition("*")
-        return base, int(stride or 1), int(shift or 0)
+        return base, int(stride or 1), int(shift or 0), int(state or 0)
 
     envs, samplers = {}, {}
     for stride in sorted({parse(c)[1] for c in conditions}):
@@ -170,7 +237,6 @@ def main():
             th.Generator().manual_seed(args.seed + 1),
         )
         samplers[stride] = EpisodeSampler(agents, envs[stride], args.step)
-    env = envs[parse(conditions[0])[1]]
 
     dataset = ImageFolder(args.data, transform=default_image_pipeline())
     run_classes = json.loads((run_dir / "class_to_idx.json").read_text())
@@ -192,6 +258,18 @@ def main():
     critic = {"returns": [], "values": []}
     voted = {c for g in args.vote for c in g.split(",")}
     preds = {c: [] for c in conditions if c in voted}
+    vote_coverage = {g: [] for g in args.vote}
+    nb_actions = len(cfg.actions)
+    step_actions = {
+        c: th.zeros(args.step, nb_actions, dtype=th.long) for c in conditions
+    }
+    zone_actions = {
+        c: th.zeros(2 ** len(ZONE_BORDERS), nb_actions, dtype=th.long)
+        for c in conditions
+    }
+    refused = {c: [] for c in conditions}
+    coverage = {c: [] for c in conditions}
+    draw_prob = {c: [] for c in conditions}
     labels = []
     t0 = time.time()
     with th.no_grad():
@@ -200,11 +278,15 @@ def main():
                 break
             x, y = x.to(device), y.to(device)
             labels.append(y.cpu())
+            sizes = list(x.shape[2:])
+            last_seen = {}
             for c in conditions:
-                base, stride, shift = parse(c)
-                th.manual_seed(args.seed * 100_003 + b + 7_919 * shift)
+                base, stride, shift, state = parse(c)
+                start_seed = args.seed * 100_003 + b + 7_919 * shift
+                th.manual_seed(start_seed)
                 env = envs[stride]
                 env.condition, env.executed = base, []
+                env.reseed = start_seed + 104_729 * state if state else None
                 out = samplers[stride].run_episode(x)
                 pred = out.step_preds[-1].mean(dim=0)
                 if c in preds:
@@ -216,12 +298,37 @@ def main():
                 disp = (out.step_pos[-1] - out.step_pos[0]).abs().sum(-1)
                 displacement[c].append(disp.float().flatten().cpu())
                 executed[c].append(th.cat(env.executed))
+                pos = out.step_pos.cpu()
+                exe = th.stack(env.executed).view(args.step, args.nb_agent, -1)
+                one_hot = th.nn.functional.one_hot(exe, nb_actions)
+                step_actions[c] += one_hot.sum(dim=(1, 2))
+                reach = max(abs(d) for a in env.actions for d in a)
+                zones = border_zones(pos[:-1], reach, cfg.window_size, sizes)
+                zone_actions[c] += th.bincount(
+                    (zones * nb_actions + exe).flatten(),
+                    minlength=zone_actions[c].numel(),
+                ).view_as(zone_actions[c])
+                refused[c].append(
+                    refused_moves(pos, th.tensor(env.actions)[exe]).flatten(1)
+                )
+                shares, seen = team_coverage(
+                    out.step_pos, cfg.window_size, sizes
+                )
+                coverage[c].append(shares.cpu())
+                if c in voted:
+                    last_seen[c] = seen
+                draw_prob[c].append(out.step_log_probas.exp().flatten(1).cpu())
                 if c == conditions[0]:
                     rewards = classification_rewards(out.step_preds, y)
                     critic["returns"].append(
                         discounted_returns(rewards[1:], args.gamma).cpu()
                     )
                     critic["values"].append(out.step_values.cpu())
+            for group in args.vote:
+                union = th.stack([last_seen[c] for c in group.split(",")])
+                vote_coverage[group].append(
+                    union.any(dim=0).flatten(1).float().mean(dim=1).cpu()
+                )
     elapsed = time.time() - t0
 
     res = {
@@ -230,9 +337,11 @@ def main():
     }
     for c in conditions:
         cor = th.cat(correct[c])
-        acts = th.bincount(
-            th.cat(executed[c]), minlength=env.nb_actions
-        ).float()
+        acts = th.bincount(th.cat(executed[c]), minlength=nb_actions).float()
+        cov = th.cat(coverage[c], dim=1).mean(dim=1)
+        stuck = th.cat(refused[c], dim=1).float()
+        prob = th.cat(draw_prob[c], dim=1)
+        zone_total = zone_actions[c].sum(dim=1)
         res[c] = {
             "macro_precision": meters[c].precision().mean().item(),
             "macro_recall": meters[c].recall().mean().item(),
@@ -243,6 +352,32 @@ def main():
             .float()
             .mean(dim=1)
             .tolist(),
+            "refused_move_share": stuck.mean().item(),
+            "policy_draw_prob_share_above_0.99": (prob > 0.99)
+            .float()
+            .mean()
+            .item(),
+            "per_step": {
+                "action_freq": (
+                    step_actions[c] / step_actions[c].sum(dim=1, keepdim=True)
+                ).tolist(),
+                "refused_move_share": stuck.mean(dim=1).tolist(),
+                "team_coverage": cov.tolist(),
+                "new_px_per_agent": (
+                    cov.diff() * sizes[0] * sizes[1] / args.nb_agent
+                ).tolist(),
+                "policy_draw_prob": prob.mean(dim=1).tolist(),
+            },
+            "zones": {
+                zone_name(z): {
+                    "share": (zone_total[z] / zone_total.sum()).item(),
+                    "action_freq": (
+                        zone_actions[c][z] / zone_total[z]
+                    ).tolist(),
+                }
+                for z in range(zone_total.numel())
+                if zone_total[z] > 0
+            },
         }
         correct[c] = cor
     ref = conditions[0]
@@ -260,6 +395,7 @@ def main():
             "best_member_accuracy": max(
                 correct[c].float().mean().item() for c in members
             ),
+            "team_coverage": th.cat(vote_coverage[group]).mean().item(),
         }
         correct[f"vote[{group}]"] = hit
 
