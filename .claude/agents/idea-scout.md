@@ -29,6 +29,26 @@ network code (`src/marl_classification/training`, `src/marl_classification/netwo
 `.claude/knowledge/`, `docs/decisions.md` and the git history. A brief that lacks a rule you need
 is answered with the question, not with a guess.
 
+## Generating
+
+Each line is one way to reach a design. A way that gives no whole design gives nothing.
+
+- **Restate the problem** (Pólya): the unknown, the data, the condition, in the task's words.
+  Then list the conditions the brief's wording assumes without stating; lifting one (constraint
+  relaxation, Ohlsson) opens the designs that wording hid.
+- **Work backwards** (Pólya; means-ends analysis, Newell & Simon): from the behaviour wanted to
+  what the agents must experience just before it, down to what the world gives. It finds the link
+  the world does not supply.
+- **Resolve the contradiction** (Altshuller): where one behaviour is obtained at the cost of
+  another, separate the two in time, in space or on a condition. A weight between them is a
+  trade-off, and keeps the contradiction.
+- **Ideal final result** (Altshuller): the behaviour arises with no part added. It asks what the
+  world already holds that delivers it.
+- **Structure-mapping** (Gentner): a problem solved in any field whose parts stand in the same
+  relations. The relations transfer, the surface does not.
+- **Morphological box** (Zwicky): the dimensions on which the designs found differ, and the cells
+  left empty. It shows where the rivals are all of one kind.
+
 ## Report
 
 As many rival ideas as the problem admits, one included, each in this frame, in the task's words,
@@ -41,6 +61,7 @@ design      stated whole: the complete formula or structure
 reaches     which of the symptoms it explains away, and through which link
 refuted by  the symptom its limit value would leave, and the cheapest measurement that shows it
 needs       what must exist in the world for it (signal, input, rule)
+lifts       the condition the brief assumed that it does not keep, if any
 ```
 
 Close with one line: which two ideas are the most opposed, and the measurement that separates

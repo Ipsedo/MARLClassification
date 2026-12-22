@@ -78,8 +78,9 @@ dataset); it holds neither the current solution, nor the remedies tried, nor the
 belief about the cause: that belief is a hypothesis of its own, tested beside the candidates.
 Each candidate it returns then goes to the archivist, then to its removal test (`method.md`) on
 existing checkpoints when a script under 1 min can run it. The developer sees one figure per
-candidate, with what the archivist found, the failing cells and the refusals it brushes, picks,
-and says it in their own words: that statement is the remedy to test.
+candidate, with the condition of the brief it lifts, what the archivist found, the failing cells
+and the refusals it brushes, picks, and says it in their own words: that statement is the remedy
+to test.
 
 ## After the answer
 
