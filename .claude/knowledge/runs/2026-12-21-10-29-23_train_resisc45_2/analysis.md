@@ -81,15 +81,22 @@ Indicators (training, effect in evaluation not measured):
   from 0.84 to 0.43; it is 92 % of the total at epoch 49.
 - `path_loss` is ≈ 0 over the whole run (mean absolute value 0.0006 after epoch 10).
 
+Moves of the epoch-48 checkpoint ([move_ablation.md](move_ablation.md), 4 500 images, ≈ 85 %
+training images, paired):
+
+- They serve: accuracy 0.904 learned, 0.857 uniform random, 0.672 static; +23.2 ± 0.7 pts over
+  static (+7.2 at 1 px), +4.6 ± 0.5 over random (+4.2 at 1 px).
+- The policy is two actions, up 47.4 % and left 52.6 %, never the three others: not the single
+  constant move of run 1, although `path_loss` is ≈ 0 in both.
+- Mean displacement 111.7 px of 128: 12.7 % of the moves are refused at the top or left border.
+  The episode stops gaining at step 10.
+- Critic $R^2 = 0.17$ of the returns, in line with the flat critic term.
+
 Undecided (leads, the unmeasured link named):
 
-- Whether the policy is again one constant move. In run 1 `path_loss` ≈ 0 went with a policy
-  frozen on `[-1,0]`; here the action frequencies are not measured. The single image drawn at
-  the end of training (`pred_step_16.png`) shows vertical bands ending on the top border: one
-  image, no measurement.
-- How far the agents actually travel. If every agent scans up from a uniform start, the starts
-  within 128 px of the top border are blocked before step 16; the mean displacement of this run
-  is not measured (at fixed 1-px networks: 92.4 px of 128).
+- What selects up or left at a draw: the step, the position (a border), the image, or chance.
+  Unmeasured: action frequency per step and per position, probability of the executed action.
+- Why steps 10–16 add nothing: blocked agents, or glimpses already seen by another agent.
 - Whether coverage still limits the vote, as it did in run 1 (4 episodes 0.879 vs 0.810).
 - Whether the wider train − eval gap is the start of a ceiling: needs more epochs or the test
   verdict.
@@ -98,7 +105,8 @@ Undecided (leads, the unmeasured link named):
 
 | option | evaluator | cost |
 |---|---|---|
-| Probe the moves of the epoch-48 checkpoint: action frequencies, learned vs random vs static vs the four fixed scans, mean displacement, vote of 4 episodes | `rl-hypothesis/scripts/move_ablation.py`, fast (inference) | minutes, launch gate |
+| Break the learned moves down: frequency of up / left per step of the episode and per position (interior, top border, left border), probability of the executed action; fixed scans up and left alone | `move_ablation.py` extended, fast (inference) | ≈ 1 min per run of the probe |
+| Vote of 4 episodes from redrawn starts on the epoch-48 checkpoint | `move_ablation.py --vote`, fast | ≈ 2 min, launch gate |
 | Test verdict of the epoch-48 checkpoint on the fixed test set the developer names, against run 1's epoch 47 (checkpoint on the-voyager) | `test` subcommand | minutes, launch gate |
 | Second identical run to measure the between-run noise of eval_prec | spread of the 40–49 block at equal epoch | ≈ 6 h 10 of training, training gate |
 | Another stride (12 px = the window, the paper's $f_m$; or 16 px) | eval_prec of the 40–49 block against 0.812 | ≈ 6 h 10 per run, training gate |

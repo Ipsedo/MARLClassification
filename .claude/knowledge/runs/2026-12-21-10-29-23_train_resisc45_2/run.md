@@ -27,3 +27,11 @@ Parameters: `actions=[[8, 0], [-8, 0], [0, 8], [0, -8], [0, 0]]`, `batch_size=8`
   verdict. The −8.7 pts of 8 px executed on the 1-px-trained networks (run 1, epoch 47, step 16)
   does not carry over to networks trained at 8 px. [analysis.md](analysis.md)
   `ev=4416caa7 on=reward,loss,episode,environment,network,dataset,split,hyperparams,eval`
+- Moves serve at epoch 48: accuracy 0.904 learned vs 0.857 random vs 0.672 static moves, paired
+  differences +4.6 ± 0.5 and +23.2 ± 0.7 pts (4 500 images, ≈ 85 % training images, split not
+  saved); at 1 px the same sample gave +4.2 and +7.2 pts. The learned policy executes two actions
+  only, up `[-8,0]` 47.4 % and left `[0,-8]` 52.6 %, the three others ≤ 6 draws per million: not
+  one constant move. Mean displacement 111.7 px of 128 (12.7 % of the moves refused at a border);
+  no gain after step 10 of the episode; critic R² 0.17. What selects up or left is not measured.
+  [move_ablation.md](move_ablation.md)
+  `ev=5e00f8e6 on=episode,environment,network,reward,loss,instrument`
